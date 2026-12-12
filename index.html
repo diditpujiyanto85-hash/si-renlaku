@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SI-RENLAKU Kaimana</title>
+<meta name="claude:search" content="Aplikasi web kinerja dinas untuk perencanaan, input realisasi fisik dan keuangan, verifikasi, SPM perumahan, kalender tenggat, dan generator laporan LKIP/LPPD. Berjalan dalam mode demo dengan data contoh; pengguna masuk memakai email dan PIN lalu menjelajah dashboard bersidebar teal dengan kartu ringkasan, grafik pie, bar, dan area. Mirip dashboard e-monev atau sistem SAKIP.">
+<meta name="description" content="Sistem Informasi Perencanaan, Pengendalian, dan Pelaporan Kinerja Terpadu DPPKP Kabupaten Kaimana">
+<meta name="theme-color" content="#2D5E6E">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232D5E6E'/%3E%3Cpath d='M14 46V30l18-13 18 13v16' fill='none' stroke='%23fff' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M24 46V36h16v10' fill='none' stroke='%23B9D0DA' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="css/style.css?v=1.0.0">
+<script>try { if (localStorage.getItem('renlaku_tema') === 'gelap') document.documentElement.setAttribute('data-tema', 'gelap'); } catch (e) { }</script>
+</head>
+<body class="berbingkai">
+<div class="progres-atas" id="progres"></div>
+<div class="boot" id="boot"><div class="logo"><svg width="34" height="34" viewBox="0 0 64 64"><path d="M14 46V30l18-13 18 13v16" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/><path d="M24 46V36h16v10" fill="none" stroke="#B9D0DA" stroke-width="5"/></svg></div></div>
+
+<!-- ============ LOGIN ============ -->
+<section class="login" id="layarLogin" hidden>
+  <div class="login-kiri">
+    <div class="pemda">
+      <div class="lambang"><svg width="36" height="36" viewBox="0 0 64 64"><path d="M14 46V30l18-13 18 13v16" fill="none" stroke="#2D5E6E" stroke-width="5" stroke-linejoin="round"/><path d="M24 46V36h16v10" fill="none" stroke="#5E9C86" stroke-width="5"/></svg></div>
+      <div><b>Pemerintah Kabupaten Kaimana</b><br><span id="lgDinas">Dinas Pertanahan, Perumahan, dan Kawasan Permukiman</span></div>
+    </div>
+    <div class="tengah">
+      <span class="chip"><svg class="ik" style="width:15px;height:15px"><use href="#i-verif"/></svg> Portal Kinerja Terpadu</span>
+      <h1>SI-RENLAKU Kaimana</h1>
+      <p>Perencanaan, Pengendalian &amp; Pelaporan Kinerja DPPKP</p>
+    </div>
+    <div class="kaki"><span>© <span id="lgTahun"></span> DPPKP Kabupaten Kaimana</span><span id="lgVersi">Versi 1.0.0</span></div>
+  </div>
+  <div class="login-kanan">
+    <form class="kartu-login" id="formLogin" autocomplete="on" novalidate>
+      <h2>Masuk</h2>
+      <p class="sub">Silakan masukkan email kedinasan dan PIN 6 digit Anda.</p>
+      <div class="field mb"><label for="lgEmail">Email Kedinasan</label><input id="lgEmail" type="email" autocomplete="username" placeholder="nama@kaimanakab.go.id" required></div>
+      <div class="field mb">
+        <div class="baris antara"><label>PIN Keamanan (6 Digit)</label><button type="button" class="btn hantu kcl" id="lgLihat"><svg class="ik"><use href="#i-mata"/></svg> Tampilkan</button></div>
+        <div class="pin-kotak" id="lgPin"></div>
+      </div>
+      <p class="galat kecil" id="lgGalat" style="color:var(--danger);min-height:18px;margin:0 0 6px"></p>
+      <button class="btn utama" style="width:100%;min-height:46px" id="lgMasuk" type="submit">Masuk <svg class="ik"><use href="#i-kanan"/></svg></button>
+      <p class="kecil muted" style="text-align:center;margin:16px 0 0;border-top:1px solid var(--border);padding-top:14px">Lupa PIN? Hubungi Superadmin (Kasubag Perencanaan dan Pelaporan).</p>
+      <div class="demo-akun" id="lgDemo" hidden></div>
+    </form>
+  </div>
+</section>
+
+<!-- ============ APLIKASI ============ -->
+<div class="app" id="layarApp" hidden>
+  <aside class="sidebar" id="sidebar" aria-label="Menu utama">
+    <button class="profil" id="tblProfil" type="button" aria-label="Menu akun"><span class="avatar" id="sbAvatar">?</span><span class="nama" id="sbNama"></span><span class="surel" id="sbEmail"></span><span class="peran" id="sbPeran"></span></button>
+    <nav class="nav" id="nav"></nav>
+    <button class="keluar" id="tblKeluar" type="button"><svg class="ik"><use href="#i-keluar"/></svg><span>Keluar</span></button>
+    <div class="versi" id="sbVersi"></div>
+  </aside>
+  <div class="lapis" id="lapis" hidden></div>
+  <main class="kolom-utama">
+    <header class="topbar">
+      <button class="ikon-btn hamburger" id="tblMenu" type="button" aria-label="Buka menu"><svg class="ik"><use href="#i-menu"/></svg></button>
+      <div class="sapa"><h1 id="tbJudul">Selamat Datang!</h1><p id="tbSub"></p></div>
+      <div class="cari" id="cari">
+        <button class="ikon-btn tombol-cari" type="button" id="tblCari" style="display:none" aria-label="Cari"><svg class="ik"><use href="#i-cari"/></svg></button>
+        <input id="inCari" type="search" placeholder="Cari program atau kegiatan…" autocomplete="off" aria-label="Cari program atau kegiatan">
+        <svg class="ik"><use href="#i-cari"/></svg>
+        <div class="hasil" id="hasilCari" hidden></div>
+      </div>
+      <button class="sakelar-tema" id="tblTema" type="button" aria-label="Mode gelap/terang"><svg class="ik m"><use href="#i-matahari"/></svg><svg class="ik b"><use href="#i-bulan"/></svg></button>
+      <button class="ikon-btn" id="tblNotif" type="button" aria-label="Notifikasi"><svg class="ik"><use href="#i-lonceng"/></svg><span class="titik" id="notifJml" hidden></span></button>
+    </header>
+    <div class="pita info" id="pitaDemo" hidden></div>
+    <div class="pita" id="pitaOffline" hidden></div>
+    <div class="panel-notif" id="panelNotif" hidden></div>
+    <section class="isi" id="isi" aria-live="polite"></section>
+  </main>
+</div>
+<div class="toast-wadah" id="toast" role="status"></div>
+
+<script src="js/config.js?v=1.0.0"></script>
+<script src="js/ikon.js?v=1.0.0"></script>
+<script src="js/inti.js?v=1.0.0" defer></script>
+<script src="js/halaman.js?v=1.0.0" defer></script>
+</body>
+</html>

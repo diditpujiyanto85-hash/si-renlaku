@@ -1,0 +1,11 @@
+{
+  "name": "SI-RENLAKU Kaimana",
+  "short_name": "SI-RENLAKU",
+  "description": "Perencanaan, Pengendalian, dan Pelaporan Kinerja DPPKP Kabupaten Kaimana",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#CFE2EB",
+  "theme_color": "#2D5E6E",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
