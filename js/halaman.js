@@ -174,7 +174,7 @@
             (n.indikator.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Indikator &amp; Satuan</th>' + [1, 2, 3, 4, 5].map(function (i) { return '<th class="n">T' + i + '</th>'; }).join('') + '<th>Pol</th>' + (admin ? '<th></th>' : '') + '</tr></thead><tbody>' +
               n.indikator.map(function (i) { return '<tr><td><b style="font-weight:500">' + esc(i.nama) + '</b><div class="kecil muted">' + esc(i.jenis) + ' · Satuan: ' + esc(i.satuan) + '</div></td>' + i.t.map(function (v, k) { return '<td class="n" style="' + (k + 1 === tahunKe ? 'font-weight:700;color:var(--primary)' : '') + '">' + esc(v) + '</td>'; }).join('') +
                 '<td>' + (i.polaritas === 'Turun' ? ikon('turun', 'merah') : ikon('tren')) + '</td>' + (admin ? '<td style="white-space:nowrap"><button class="ikon-btn" data-edit-ind="' + esc(i.id) + '" aria-label="Ubah">' + ikon('edit') + '</button><button class="ikon-btn" data-hapus-ind="' + esc(i.id) + '" aria-label="Hapus">' + ikon('hapus') + '</button></td>' : '') + '</tr>'; }).join('') + '</tbody></table></div>' : kosong('Belum ada indikator.')) +
-            (admin ? '<button class="btn" style="border-style:dashed" data-tambah-ind>' + ikon('tambah') + 'Tambah Indikator Kinerja</button><div class="baris"><button class="btn kcl" data-edit-simpul>' + ikon('edit') + 'Ubah simpul</button>' + (n.level !== 'Subkegiatan' ? '<button class="btn kcl" data-tambah="' + esc(n.id) + '">' + ikon('tambah') + 'Tambah anak</button>' : '<button class="btn kcl" data-renja>' + ikon('dompet') + 'Pagu & target ' + esc(B().tahun) + '</button>') + '<button class="btn kcl bahaya" data-hapus-simpul>' + ikon('hapus') + 'Hapus</button></div>' : '') +
+            (admin ? '<button class="btn" style="border-style:dashed" data-tambah-ind>' + ikon('tambah') + 'Tambah Indikator Kinerja</button><div class="baris"><button class="btn kcl" data-edit-simpul>' + ikon('edit') + 'Ubah simpul</button>' + (n.level !== 'Subkegiatan' ? '<button class="btn kcl" data-tambah="' + esc(n.id) + '">' + ikon('tambah') + 'Tambah anak</button>' : '<button class="btn kcl" data-renja>' + ikon('dompet') + 'Pagu & target ' + esc(B().tahun) + '</button><button class="btn kcl" data-detail-sub>' + ikon('mata') + 'Detail & rincian belanja</button>') + '<button class="btn kcl bahaya" data-hapus-simpul>' + ikon('hapus') + 'Hapus</button></div>' : '') +
             (n.level === 'Subkegiatan' && Router.bolehBuka('realisasi') ? '<a class="btn utama" href="#/realisasi?sub=' + esc(n.id) + '">' + ikon('realisasi') + 'Input / lihat realisasi</a>' : '') + '</div></div>';
         };
         gambarDetail();
@@ -191,6 +191,7 @@
         ctx.on('click', '[data-edit-ind]', function (e, b) { var n = map[st.pilih]; formIndikator(n.indikator.filter(function (i) { return i.id === b.getAttribute('data-edit-ind'); })[0], n); });
         ctx.on('click', '[data-hapus-ind]', function (e, b) { R.konfirmasi('Hapus indikator?', 'Indikator dan targetnya akan dihapus dari kamus.', 'Hapus', true).then(function (y) { if (y) T('plan.hapusIndikator', { id: b.getAttribute('data-hapus-ind') }).then(function () { R.toast('Indikator dihapus.', 'ok'); Router.muatUlang(); }, galatAksi); }); });
         ctx.on('click', '[data-renja]', function () { formRenja(st.pilih); });
+        ctx.on('click', '[data-detail-sub]', function () { detailSub(st.pilih); });
         ctx.on('click', '[data-impor]', formImpor);
       });
     }
@@ -215,7 +216,7 @@
       '<div style="grid-column:1/-1" class="grid g5">' + [0, 1, 2, 3, 4].map(function (k) { return '<div class="field"><label>Target T' + (k + 1) + ' (' + (aw + k) + ')</label><input name="t' + k + '" inputmode="decimal" value="' + esc(i.t[k]) + '"></div>'; }).join('') + '</div></form>',
       tombol: [{ teks: 'Batal', tutup: true }, { teks: 'Simpan', kelas: 'utama', ikon: 'simpan', klik: function () { var d = R.formData(m.el); d.t = [d.t0, d.t1, d.t2, d.t3, d.t4]; d.id = i.id || ''; d.idPohon = n.id; return T('plan.simpanIndikator', d).then(function () { R.toast('Indikator tersimpan.', 'ok'); Router.muatUlang(); }); } }] });
   }
-  function formRenja(idSub, data) {
+  function formRenja(idSub, data, selesai) {
     var muat = data ? Promise.resolve(data) : Q('renja.list', { tahun: '', bidang: '' }).then(function (r) { return r.rows.filter(function (x) { return x.id === idSub; })[0] || { id: idSub }; });
     muat.then(function (r) {
       var dis = (r.wilayah || '').split('.')[0];
@@ -223,10 +224,227 @@
         '<div class="field"><label>Pagu sebelum perubahan (Rp)</label><input name="pagu" inputmode="numeric" value="' + esc(r.paguAwal || '') + '"></div><div class="field"><label>Pagu setelah perubahan (Rp)</label><input name="paguPerubahan" inputmode="numeric" value="' + esc(r.pagu !== r.paguAwal ? r.pagu : '') + '" placeholder="kosong = tidak berubah"></div><div class="field"><label>Sumber dana</label><select name="sumberDana">' + R.opsi(B().konstanta.sumberDana, (r.sumberDana || [])[0] || '') + '</select></div>' +
         '<div class="field"><label>Target awal</label><input name="targetAwal" inputmode="decimal" value="' + esc(r.targetAwal || '') + '"></div><div class="field"><label>Target setelah perubahan</label><input name="targetPerubahan" inputmode="decimal" value="' + esc(r.target !== r.targetAwal ? r.target : '') + '"></div><div class="field"><label>Satuan</label><input name="satuan" value="' + esc(r.satuan || '') + '"></div>' +
         '<div class="field"><label>Distrik</label><select name="distrik">' + R.opsi(distrikList().map(function (d) { return { v: d.kode, l: d.distrik }; }), dis, '— pilih —') + '</select></div><div class="field"><label>Kampung</label><select name="wilayah"></select></div><div class="field"><label>PPTK</label><input name="pptk" value="' + esc(r.pptk || '') + '"></div></form>',
-        tombol: [{ teks: 'Batal', tutup: true }, { teks: 'Simpan', kelas: 'utama', ikon: 'simpan', klik: function () { var d = R.formData(m.el); d.idSub = r.id || idSub; d.wilayah = d.wilayah || d.distrik; d.pagu = String(d.pagu).replace(/\D/g, ''); d.paguPerubahan = String(d.paguPerubahan).replace(/\D/g, ''); d.status = d.paguPerubahan ? 'Perubahan' : 'Murni'; return T('renja.simpan', d).then(function () { R.toast('Pagu & target tersimpan.', 'ok'); Router.muatUlang(); }); } }] });
+        tombol: [{ teks: 'Batal', tutup: true }, { teks: 'Simpan', kelas: 'utama', ikon: 'simpan', klik: function () { var d = R.formData(m.el); d.idSub = r.id || idSub; d.wilayah = d.wilayah || d.distrik; d.pagu = String(d.pagu).replace(/\D/g, ''); d.paguPerubahan = String(d.paguPerubahan).replace(/\D/g, ''); d.status = d.paguPerubahan ? 'Perubahan' : 'Murni'; return T('renja.simpan', d).then(function () { R.toast('Pagu & target tersimpan.', 'ok'); Router.muatUlang(); if (selesai) selesai(); }); } }] });
       var isiKp = function () { var dd = $('[name=distrik]', m.el).value; $('[name=wilayah]', m.el).innerHTML = R.opsi(kampungList(dd).map(function (k) { return { v: k.kode, l: k.kampung }; }), r.wilayah, '(seluruh distrik)'); };
       isiKp(); $('[name=distrik]', m.el).onchange = isiKp;
     }, galatAksi);
+  }
+  /* ===================================================================
+   * DETAIL SUBKEGIATAN: identitas, indikator, rencana vs realisasi bulanan, rincian belanja
+   * ================================================================= */
+  var angkaId = function (v) { v = String(v === undefined || v === null ? '' : v).trim(); if (!v) return ''; v = v.replace(/[Rp%\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); var n = Number(v); return isFinite(n) ? n : ''; };
+  var nilaiAtau = function (v, f) { return v === null || v === undefined || v === '' ? '–' : (f ? f(v) : esc(v)); };
+  function detailSub(idSub, tabAwal) {
+    var tab = tabAwal || 'ringkas', d = null;
+    var m = R.modal({ judul: 'Detail Subkegiatan', lebar: true, tanpaFokus: true, isi: '<div class="kosong">' + ikon('segar') + 'Memuat…</div>',
+      tombol: [{ teks: 'Unduh Excel', ikon: 'tabel', klik: function () { if (d) eksporDetail(d, 'xls'); return false; } }, { teks: 'Unduh PDF', ikon: 'pdf', klik: function () { if (d) eksporDetail(d, 'pdf'); return false; } }, { teks: 'Tutup', tutup: true }] });
+    $('.modal', m.el).style.width = 'min(1180px, 100%)';
+    var muat = function (paksa) {
+      return Q('renja.detail', { idSub: idSub, tahun: '' }, paksa ? { paksa: true } : undefined).then(function (x) { d = x; gambar(); }, function (er) { m.badan.innerHTML = kosong(er.message || 'Gagal memuat.', 'peringatan'); });
+    };
+    var segar = function () { return muat(true); };
+    var gambar = function () {
+      $('h3', m.el).textContent = d.kode + ' · ' + d.uraian;
+      var admin = bisa('superadmin'), bolehRinci = bisa('superadmin', 'keuangan'), rj = d.renja, rl = d.realisasi, bb = (new Date().getFullYear() > +d.tahun) ? 12 : (new Date().getFullYear() < +d.tahun ? 0 : new Date().getMonth() + 1);
+      var rfNow = bb ? (d.bulan[bb - 1] || {}).rencanaFisik : null;
+      var h = '<div class="tab-pil" style="margin-bottom:0">' + [['ringkas', 'Ringkasan & Indikator'], ['bulan', 'Rencana vs Realisasi Bulanan'], ['rinci', 'Rincian Belanja (' + d.rincian.rows.length + ')']].map(function (t) { return '<button data-dt="' + t[0] + '" class="' + (tab === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>';
+      if (tab === 'ringkas') {
+        var baris = function (l, v) { return '<tr><th style="width:170px;text-align:left;font-weight:500" class="muted">' + l + '</th><td>' + v + '</td></tr>'; };
+        var tInd = function (judul, arr) { return '<tr><td colspan="2" style="padding-top:10px"><b>' + judul + '</b>' + (arr.length ? '<ul style="margin:4px 0 0;padding-left:18px">' + arr.map(function (i) { return '<li>' + esc(i.nama) + ' — <b>' + esc(i.target === '' || i.target === undefined ? '–' : i.target) + ' ' + esc(i.satuan || '') + '</b> <span class="chip garis">' + esc(i.jenis) + '</span></li>'; }).join('') + '</ul>' : '<div class="kecil muted">Belum ada indikator.</div>') + '</td></tr>'; };
+        h += '<div class="grid g4">' +
+          '<div class="kpi"><div><div class="label">Pagu sebelum perubahan</div><div class="nilai">' + F.rpR(rj.paguAwal) + '</div></div></div>' +
+          '<div class="kpi"><div><div class="label">Pagu setelah perubahan</div><div class="nilai">' + F.rpR(rj.pagu) + '</div></div></div>' +
+          '<div class="kpi"><div><div class="label">Realisasi keuangan</div><div class="nilai">' + F.rpR(rl.keu) + ' <small>· ' + F.pct(rl.serapan) + '</small></div></div></div>' +
+          '<div class="kpi"><div><div class="label">Fisik' + (rfNow !== null && rfNow !== undefined ? ' / rencana ' + F.BLN[bb] : '') + '</div><div class="nilai">' + F.pct(rl.fisik) + (rfNow !== null && rfNow !== undefined ? ' <small>/ ' + F.pct(rfNow) + '</small>' : '') + '</div></div></div></div>';
+        h += '<div class="grid g2"><div class="kartu"><table class="tbl" style="width:100%"><tbody>' +
+          baris('Program', '<span class="kode">' + esc(d.program.kode) + '</span> ' + esc(d.program.uraian)) + baris('Kegiatan', '<span class="kode">' + esc(d.kegiatan.kode) + '</span> ' + esc(d.kegiatan.uraian)) +
+          baris('Subkegiatan', '<span class="kode">' + esc(d.kode) + '</span> ' + esc(d.uraian)) + baris('Bidang', esc(d.namaBidang)) + baris('Lokasi', esc(rj.namaWilayah || '–')) + baris('PPTK', esc(rj.pptk || '–')) +
+          baris('Sumber dana', esc((rj.sumberDana || []).join(', ') || '–')) + baris('Status anggaran', esc(rj.status || (rj.ada ? 'Murni' : 'Belum diisi'))) +
+          baris('Target output', esc(rj.targetAwal + ' → ' + rj.target + ' ' + (rj.satuan || '')) + ' · realisasi <b>' + esc(rl.output) + '</b>' + (rl.capaianOutput !== null ? ' (' + F.pct(rl.capaianOutput) + ')' : '')) +
+          '</tbody></table>' + (admin ? '<div class="baris mt"><button class="btn kcl" data-ubah-renja>' + ikon('dompet') + 'Ubah pagu & target</button></div>' : '') + '</div>' +
+          '<div class="kartu"><table class="tbl" style="width:100%"><tbody>' + tInd('Indikator Program (Outcome)', d.program.indikator) + tInd('Indikator Kegiatan', d.kegiatan.indikator) + tInd('Indikator Subkegiatan (Output)', d.indikator) + '</tbody></table>' +
+          '<p class="kecil muted" style="margin:8px 0 0">Target indikator tahun ' + esc(d.tahun) + ' diambil dari pohon kinerja (menu Perencanaan).</p></div></div>';
+      } else if (tab === 'bulan') {
+        var pagu = rj.pagu || 0;
+        h += '<div class="kartu"><div class="baris antara kecil"><b>Kurva S: rencana vs realisasi (kumulatif %)</b>' + (admin ? '<button class="btn kcl" data-ubah-rencana>' + ikon('edit') + (d.rencanaAda ? 'Ubah rencana bulanan' : 'Isi rencana bulanan') + '</button>' : '') + '</div><div id="grDetail" style="min-height:220px"></div><div class="baris kecil muted" style="gap:14px">' + [['var(--text-muted)', 'Rencana fisik'], ['var(--chart-fisik)', 'Realisasi fisik'], ['#C9A227', 'Rencana keuangan'], ['var(--chart-keu)', 'Realisasi keuangan']].map(function (l) { return '<span><i style="display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px;background:' + l[0] + '"></i>' + l[1] + '</span>'; }).join('') + '</div>' +
+          (d.rencanaAda ? '' : '<p class="kecil muted" style="margin:6px 0 0">Rencana bulanan belum diisi, jadi deviasi belum bisa dihitung.</p>') + '</div>';
+        var rows = d.bulan.map(function (b) {
+          var rk = b.rencanaKeu, dvF = b.fisik !== null && b.rencanaFisik !== null ? b.fisik - b.rencanaFisik : null, dvK = b.keuKum !== null && rk !== null ? b.keuKum - rk : null;
+          var warna = function (v) { return v === null ? '' : ' style="color:' + (v < 0 ? 'var(--danger)' : 'var(--mint-line)') + '"'; };
+          return '<tr>' + td('Bulan', F.BULAN[b.bulan]) + td('Rencana fisik', F.pct(b.rencanaFisik), 1) + td('Realisasi fisik', F.pct(b.fisik), 1) + '<td data-l="Deviasi fisik" class="n"' + warna(dvF) + '>' + (dvF === null ? '–' : (dvF > 0 ? '+' : '') + F.des(dvF, 1) + '%') + '</td>' +
+            td('Rencana keu. kumulatif', nilaiAtau(rk, F.rp), 1) + td('Realisasi bulan ini', nilaiAtau(b.keu, F.rp), 1) + td('Realisasi kumulatif', nilaiAtau(b.keuKum, F.rp), 1) + '<td data-l="Deviasi keu." class="n"' + warna(dvK) + '>' + (dvK === null ? '–' : F.rp(dvK)) + '</td>' +
+            td('Output', nilaiAtau(b.output), 1) + td('Status', b.status ? R.statusChip(b.status) : '<span class="muted kecil">belum diisi</span>') + '</tr>';
+        });
+        h += tbl([{ l: 'Bulan' }, { l: 'Rencana Fisik', n: 1 }, { l: 'Realisasi Fisik', n: 1 }, { l: 'Deviasi', n: 1 }, { l: 'Rencana Keu. Kum.', n: 1 }, { l: 'Realisasi Bulan', n: 1 }, { l: 'Realisasi Kum.', n: 1 }, { l: 'Deviasi Keu.', n: 1 }, { l: 'Output', n: 1 }, { l: 'Status' }], rows);
+        h += '<p class="kecil muted" style="margin:0">Pagu acuan: ' + F.rp(pagu) + '. Realisasi diambil dari menu Realisasi (semua status).</p>';
+      } else {
+        var r = d.rincian, sel = r.selisih;
+        h += '<div class="baris antara"><div class="baris" style="gap:8px">' +
+          '<span class="chip garis">Total rincian ' + F.rp(r.totalPerubahan) + '</span><span class="chip garis">Pagu ' + F.rp(rj.pagu) + '</span>' +
+          (sel === null ? '' : sel === 0 ? '<span class="chip ok">' + ikon('cek', 'kcl') + 'Sesuai pagu</span>' : '<span class="chip kembali">' + ikon('peringatan', 'kcl') + 'Selisih ' + F.rp(sel) + '</span>') + '</div>' +
+          (bolehRinci ? '<button class="btn utama kcl" data-ubah-rinci>' + ikon('edit') + (r.rows.length ? 'Ubah rincian' : 'Isi rincian belanja') + '</button>' : '') + '</div>';
+        var grup = {}, urut = [];
+        r.rows.forEach(function (x) { var k = String(x.kode || '').split('.').slice(0, 4).join('.') || '(tanpa kode)'; if (!grup[k]) { grup[k] = { n: 0, j: 0 }; urut.push(k); } grup[k].n++; grup[k].j += x.jumlahPerubahan === null ? x.jumlah : x.jumlahPerubahan; });
+        var bar = r.rows.map(function (x) {
+          return '<tr>' + td('Kode Rekening', '<span class="kode">' + esc(x.kode || '–') + '</span>') + td('Uraian', esc(x.uraian) + (x.ket ? '<div class="kecil muted">' + esc(x.ket) + '</div>' : '')) + td('Koefisien', esc(x.koefisien || '–')) +
+            td('Volume', nilaiAtau(x.volume, F.ribuan) + ' ' + esc(x.satuan || ''), 1) + td('Harga Satuan', nilaiAtau(x.harga, F.rp), 1) + td('Jumlah', F.rp(x.jumlah), 1) +
+            td('Jumlah Perubahan', x.jumlahPerubahan === null ? '<span class="muted">tetap</span>' : F.rp(x.jumlahPerubahan), 1) + td('Sumber Dana', esc(x.sumberDana || '–')) + '</tr>';
+        });
+        h += tbl([{ l: 'Kode Rekening' }, { l: 'Uraian' }, { l: 'Koefisien' }, { l: 'Volume', n: 1 }, { l: 'Harga Satuan', n: 1 }, { l: 'Jumlah', n: 1 }, { l: 'Jml. Perubahan', n: 1 }, { l: 'Sumber Dana' }], bar);
+        if (urut.length > 1) h += '<div class="kartu"><b class="kecil">Rekap per jenis belanja</b>' + tbl([{ l: 'Rekening' }, { l: 'Baris', n: 1 }, { l: 'Jumlah', n: 1 }], urut.map(function (k) { return '<tr>' + td('Rekening', '<span class="kode">' + esc(k) + '</span>') + td('Baris', grup[k].n, 1) + td('Jumlah', F.rp(grup[k].j), 1) + '</tr>'; })) + '</div>';
+        if (!r.rows.length) h += '<p class="kecil muted" style="margin:0">Rincian bisa diisi lewat tombol di atas, atau sekaligus untuk banyak subkegiatan dari menu Renaksi → Impor Renja/RKA.</p>';
+      }
+      m.badan.innerHTML = h;
+      if (tab === 'bulan') {
+        var el = $('#grDetail', m.el), pg = rj.pagu || 0;
+        if (el) el.innerHTML = G.area([
+          { l: 'Rencana fisik', w: 'var(--text-muted)', data: d.bulan.map(function (b) { return b.rencanaFisik; }) },
+          { l: 'Realisasi fisik', w: 'var(--chart-fisik)', data: d.bulan.map(function (b) { return b.fisik; }) },
+          { l: 'Rencana keuangan', w: '#C9A227', data: d.bulan.map(function (b) { return b.rencanaKeu === null || !pg ? null : b.rencanaKeu / pg * 100; }) },
+          { l: 'Realisasi keuangan', w: 'var(--chart-keu)', data: d.bulan.map(function (b) { return b.keuKum === null || !pg ? null : b.keuKum / pg * 100; }) }
+        ], F.BLN.slice(1), { w: Math.max(320, el.clientWidth || 700), h: 230, maks: 100, label: 'Rencana vs realisasi kumulatif (%)' });
+      }
+    };
+    m.badan.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b || !d) return;
+      if (b.hasAttribute('data-dt')) { tab = b.getAttribute('data-dt'); gambar(); }
+      else if (b.hasAttribute('data-ubah-renja')) formRenja(d.id, null, segar);
+      else if (b.hasAttribute('data-ubah-rencana')) formRencana(d, segar);
+      else if (b.hasAttribute('data-ubah-rinci')) editorRincian(d, segar);
+    });
+    muat();
+  }
+  function eksporDetail(d, jenis) {
+    var kolB = ['Bulan', 'Rencana Fisik %', 'Realisasi Fisik %', 'Rencana Keu. Kumulatif', 'Realisasi Bulan', 'Realisasi Kumulatif', 'Output', 'Status'];
+    var datB = d.bulan.map(function (b) { return [F.BULAN[b.bulan], b.rencanaFisik === null ? '' : b.rencanaFisik, b.fisik === null ? '' : b.fisik, b.rencanaKeu === null ? '' : b.rencanaKeu, b.keu === null ? '' : b.keu, b.keuKum === null ? '' : b.keuKum, b.output === null ? '' : b.output, b.status || '']; });
+    var kolR = ['Kode Rekening', 'Uraian', 'Koefisien', 'Volume', 'Satuan', 'Harga Satuan', 'Jumlah', 'Jumlah Perubahan', 'Sumber Dana', 'Keterangan'];
+    var datR = d.rincian.rows.map(function (x) { return [x.kode, x.uraian, x.koefisien || '', x.volume === '' ? '' : x.volume, x.satuan || '', x.harga === '' ? '' : x.harga, x.jumlah, x.jumlahPerubahan === null ? '' : x.jumlahPerubahan, x.sumberDana || '', x.ket || '']; });
+    datR.push(['', 'TOTAL', '', '', '', '', d.rincian.total, d.rincian.totalPerubahan, '', '']);
+    var rj = d.renja, idn = [['Program', d.program.kode + ' ' + d.program.uraian], ['Kegiatan', d.kegiatan.kode + ' ' + d.kegiatan.uraian], ['Subkegiatan', d.kode + ' ' + d.uraian], ['Bidang', d.namaBidang], ['Lokasi', rj.namaWilayah || ''], ['PPTK', rj.pptk || ''], ['Sumber dana', (rj.sumberDana || []).join(', ')],
+      ['Pagu sebelum perubahan', F.rp(rj.paguAwal)], ['Pagu setelah perubahan', F.rp(rj.pagu)], ['Target output', rj.targetAwal + ' → ' + rj.target + ' ' + (rj.satuan || '')], ['Realisasi keuangan', F.rp(d.realisasi.keu) + ' (' + F.pct(d.realisasi.serapan) + ')'], ['Progres fisik', F.pct(d.realisasi.fisik)]];
+    var indTxt = [['Indikator program', d.program.indikator], ['Indikator kegiatan', d.kegiatan.indikator], ['Indikator subkegiatan', d.indikator]].map(function (p) { return [p[0], p[1].map(function (i) { return i.nama + ': ' + (i.target || '–') + ' ' + (i.satuan || ''); }).join('; ') || '–']; });
+    var nama = 'rincian-' + d.kode;
+    if (jenis === 'xls') {
+      var h = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">' +
+        '<tr><th colspan="10" style="font-size:14px;text-align:left">DETAIL SUBKEGIATAN TAHUN ' + esc(d.tahun) + '</th></tr>' +
+        idn.concat(indTxt).map(function (r) { return '<tr><td style="font-weight:bold">' + esc(r[0]) + '</td><td colspan="9" style="mso-number-format:\'@\'">' + esc(r[1]) + '</td></tr>'; }).join('') +
+        '<tr><td colspan="10"></td></tr><tr><th colspan="10" style="text-align:left">RINCIAN BELANJA</th></tr><tr>' + kolR.map(function (k) { return '<th style="background:#3E6E7E;color:#fff">' + esc(k) + '</th>'; }).join('') + '</tr>' +
+        datR.map(function (b) { return '<tr>' + b.map(function (v) { return typeof v === 'number' ? '<td style="mso-number-format:\'#,##0.##\'">' + v + '</td>' : '<td style="mso-number-format:\'@\'">' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') +
+        '<tr><td colspan="10"></td></tr><tr><th colspan="10" style="text-align:left">RENCANA vs REALISASI BULANAN</th></tr><tr>' + kolB.map(function (k) { return '<th style="background:#3E6E7E;color:#fff">' + esc(k) + '</th>'; }).join('') + '</tr>' +
+        datB.map(function (b) { return '<tr>' + b.map(function (v) { return typeof v === 'number' ? '<td style="mso-number-format:\'#,##0.##\'">' + v + '</td>' : '<td>' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table></body></html>';
+      R.ekspor.unduh(nama + '.xls', new Blob(['﻿' + h], { type: 'application/vnd.ms-excel' }));
+    } else {
+      R.ekspor.pdf('Detail ' + d.kode, '<h1>DETAIL SUBKEGIATAN TAHUN ' + esc(d.tahun) + '</h1>' + R.ekspor.tabelHtml(['Uraian', 'Keterangan'], idn.concat(indTxt)) +
+        '<h2>Rincian Belanja</h2>' + R.ekspor.tabelHtml(kolR, datR) + '<h2>Rencana vs Realisasi Bulanan</h2>' + R.ekspor.tabelHtml(kolB, datB), true);
+    }
+  }
+  function formRencana(d, selesai) {
+    var pagu = d.renja.pagu || 0;
+    var baris = d.bulan.map(function (b) {
+      return '<tr><td>' + F.BULAN[b.bulan] + '</td><td><input data-rf="' + (b.bulan - 1) + '" inputmode="decimal" value="' + (b.rencanaFisik === null ? '' : b.rencanaFisik) + '" style="width:100%"></td><td><input data-rk="' + (b.bulan - 1) + '" inputmode="numeric" value="' + (b.rencanaKeu === null ? '' : F.ribuan(b.rencanaKeu)) + '" style="width:100%"></td></tr>';
+    }).join('');
+    var m = R.modal({ judul: 'Rencana Bulanan (kumulatif) · ' + d.kode, lebar: true,
+      isi: '<p class="muted" style="margin:0">Isi angka <b>kumulatif</b> sampai akhir setiap bulan. Contoh fisik: Jan 5, Feb 15, …, Des 100. Pagu acuan ' + F.rp(pagu) + '.</p>' +
+        '<div class="baris"><button class="btn kcl" type="button" data-rata>' + ikon('tren') + 'Isi merata Jan–Des</button><button class="btn kcl" type="button" data-tw>' + ikon('kalender') + 'Isi dari target triwulan</button><button class="btn kcl" type="button" data-kosong>' + ikon('hapus') + 'Kosongkan</button></div>' +
+        '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Bulan</th><th>Rencana fisik kumulatif (%)</th><th>Rencana keuangan kumulatif (Rp)</th></tr></thead><tbody>' + baris + '</tbody></table></div>',
+      tombol: [{ teks: 'Batal', tutup: true }, { teks: 'Simpan', kelas: 'utama', ikon: 'simpan', klik: function () {
+        var f = $$('[data-rf]', m.el).map(function (i) { return angkaId(i.value); }), k = $$('[data-rk]', m.el).map(function (i) { return angkaId(i.value); });
+        return T('renja.simpanRencana', { idSub: d.id, fisik: f.join(';'), keuangan: k.join(';') }).then(function () { R.toast('Rencana bulanan tersimpan.', 'ok'); Router.muatUlang(); if (selesai) selesai(); });
+      } }] });
+    var isi = function (f, k) { $$('[data-rf]', m.el).forEach(function (i, n) { i.value = f[n] === '' ? '' : f[n]; }); $$('[data-rk]', m.el).forEach(function (i, n) { i.value = k[n] === '' ? '' : F.ribuan(k[n]); }); };
+    $('[data-rata]', m.el).onclick = function () { var f = [], k = []; for (var i = 1; i <= 12; i++) { f.push(Math.round(i / 12 * 1000) / 10); k.push(Math.round(pagu * i / 12)); } isi(f, k); };
+    $('[data-kosong]', m.el).onclick = function () { var z = []; for (var i = 0; i < 12; i++) z.push(''); isi(z, z); };
+    $('[data-tw]', m.el).onclick = function () {
+      var t = window.prompt('Rencana fisik kumulatif TW I, II, III, IV (%), pisahkan dengan koma. Keuangan mengikuti persentase yang sama dari pagu.', '20, 50, 80, 100'); if (!t) return;
+      var tw = [0].concat(t.split(/[,;\s]+/).filter(Boolean).slice(0, 4).map(Number)); while (tw.length < 5) tw.push(tw[tw.length - 1]);
+      var f = [], k = []; for (var b = 1; b <= 12; b++) { var q = Math.ceil(b / 3), p = b - (q - 1) * 3, v = tw[q - 1] + (tw[q] - tw[q - 1]) * p / 3; f.push(Math.round(v * 100) / 100); k.push(Math.round(pagu * v / 100)); } isi(f, k);
+    };
+  }
+  function editorRincian(d, selesai) {
+    var sdOps = function (v) { return R.opsi([{ v: '', l: '—' }].concat(B().konstanta.sumberDana.map(function (s) { return { v: s, l: s }; })), v || ''); };
+    var barisHtml = function (x) {
+      x = x || {};
+      return '<tr data-id="' + esc(x.id || '') + '"><td><input data-k="kode" value="' + esc(x.kode || '') + '" placeholder="5.1.02.01.01.0024" style="width:150px"></td><td><input data-k="uraian" value="' + esc(x.uraian || '') + '" style="width:100%;min-width:200px"></td>' +
+        '<td><input data-k="koefisien" value="' + esc(x.koefisien || '') + '" placeholder="10 Org x 2 Kl" style="width:110px"></td><td><input data-k="volume" inputmode="decimal" value="' + esc(x.volume === undefined ? '' : x.volume) + '" style="width:70px"></td><td><input data-k="satuan" value="' + esc(x.satuan || '') + '" style="width:80px"></td>' +
+        '<td><input data-k="harga" inputmode="numeric" value="' + (x.harga === '' || x.harga === undefined ? '' : F.ribuan(x.harga)) + '" style="width:110px"></td><td><input data-k="jumlah" inputmode="numeric" value="' + (x.jumlah === undefined || x.jumlah === '' ? '' : F.ribuan(x.jumlah)) + '" placeholder="otomatis" style="width:120px"></td>' +
+        '<td><input data-k="jumlahPerubahan" inputmode="numeric" value="' + (x.jumlahPerubahan === null || x.jumlahPerubahan === undefined ? '' : F.ribuan(x.jumlahPerubahan)) + '" placeholder="tetap" style="width:120px"></td><td><select data-k="sumberDana">' + sdOps(x.sumberDana) + '</select></td>' +
+        '<td><input data-k="ket" value="' + esc(x.ket || '') + '" style="width:120px"></td><td><button type="button" class="ikon-btn" data-hapus-baris aria-label="Hapus baris">' + ikon('hapus') + '</button></td></tr>';
+    };
+    var m = R.modal({ judul: 'Rincian Belanja · ' + d.kode + ' · ' + d.uraian, lebar: true, tanpaFokus: true,
+      isi: '<p class="muted" style="margin:0">Satu baris = satu item belanja dari RKA/DPA. Kolom <b>Jumlah</b> boleh dikosongkan: sistem menghitung Volume × Harga. <b>Jumlah Perubahan</b> diisi hanya bila item berubah di APBD-P.</p>' +
+        '<div class="baris antara"><div class="baris"><button type="button" class="btn kcl" data-tambah-baris>' + ikon('tambah') + 'Tambah baris</button><button type="button" class="btn kcl" data-tempel>' + ikon('tabel') + 'Tempel dari Excel</button></div><div class="baris" style="gap:8px"><span class="chip garis" data-total></span><span class="chip garis">Pagu ' + F.rp(d.renja.pagu) + '</span></div></div>' +
+        '<div class="tbl-wrap"><table class="tbl" style="min-width:1250px"><thead><tr><th>Kode Rekening</th><th>Uraian</th><th>Koefisien</th><th>Volume</th><th>Satuan</th><th>Harga Satuan</th><th>Jumlah</th><th>Jml. Perubahan</th><th>Sumber Dana</th><th>Ket.</th><th></th></tr></thead><tbody data-badan>' +
+        (d.rincian.rows.length ? d.rincian.rows.map(barisHtml).join('') : barisHtml()) + '</tbody></table></div>',
+      tombol: [{ teks: 'Batal', tutup: true }, { teks: 'Simpan Rincian', kelas: 'utama', ikon: 'simpan', klik: function () {
+        var rows = $$('[data-badan] tr', m.el).map(function (tr) { var o = { id: tr.getAttribute('data-id') }; $$('[data-k]', tr).forEach(function (i) { o[i.getAttribute('data-k')] = i.value; }); ['volume', 'harga', 'jumlah', 'jumlahPerubahan'].forEach(function (k) { o[k] = angkaId(o[k]); }); return o; })
+          .filter(function (o) { return String(o.kode).trim() || String(o.uraian).trim(); });
+        return T('renja.simpanRincian', { idSub: d.id, rows: rows }).then(function (h) { R.toast('Rincian tersimpan: ' + rows.length + ' baris, total ' + F.rp(h.total) + '.', 'ok'); Router.muatUlang(); if (selesai) selesai(); });
+      } }] });
+    $('.modal', m.el).style.width = 'min(1280px, 100%)';
+    var badan = $('[data-badan]', m.el);
+    var hitung = function () {
+      var tot = 0;
+      $$('tr', badan).forEach(function (tr) {
+        var g = function (k) { return angkaId($('[data-k=' + k + ']', tr).value); }, j = g('jumlah'), jp = g('jumlahPerubahan');
+        var auto = g('volume') !== '' && g('harga') !== '' ? g('volume') * g('harga') : '';
+        $('[data-k=jumlah]', tr).placeholder = auto === '' ? 'otomatis' : F.ribuan(auto);
+        tot += jp !== '' ? jp : (j !== '' ? j : (auto || 0));
+      });
+      var sel = tot - (d.renja.pagu || 0);
+      $('[data-total]', m.el).innerHTML = 'Total ' + F.rp(tot) + (d.renja.pagu ? (sel === 0 ? ' · sesuai pagu' : ' · selisih ' + F.rp(sel)) : '');
+    };
+    m.el.addEventListener('input', R.debounce(hitung, 150));
+    m.el.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-tambah-baris')) { badan.insertAdjacentHTML('beforeend', barisHtml()); $('tr:last-child input', badan).focus(); hitung(); }
+      else if (b.hasAttribute('data-hapus-baris')) { b.closest('tr').remove(); if (!$('tr', badan)) badan.insertAdjacentHTML('beforeend', barisHtml()); hitung(); }
+      else if (b.hasAttribute('data-tempel')) {
+        var t = R.modal({ judul: 'Tempel dari Excel', isi: '<p class="muted" style="margin:0">Salin sel dari Excel dengan urutan kolom: <code>Kode Rekening, Uraian, Koefisien, Volume, Satuan, Harga Satuan, Jumlah</code> (kolom di kanan boleh tidak ada), lalu tempel di sini.</p><textarea rows="10" data-tsv style="width:100%;font-family:var(--mono, monospace)"></textarea>',
+          tombol: [{ teks: 'Batal', tutup: true }, { teks: 'Tambahkan', kelas: 'utama', klik: function () {
+            var baris = $('[data-tsv]', t.el).value.split(/\r?\n/).filter(function (l) { return l.trim(); }).map(function (l) { return l.split('\t'); });
+            if (!baris.length) return false;
+            $$('tr', badan).forEach(function (tr) { if (!$$('[data-k]', tr).some(function (i) { return i.value && i.tagName === 'INPUT'; })) tr.remove(); });
+            baris.forEach(function (c) { if (/^kode/i.test(c[0] || '')) return; badan.insertAdjacentHTML('beforeend', barisHtml({ kode: c[0], uraian: c[1], koefisien: c[2], volume: angkaId(c[3]), satuan: c[4], harga: angkaId(c[5]), jumlah: angkaId(c[6]) })); });
+            hitung(); R.toast(baris.length + ' baris ditambahkan. Periksa lalu klik Simpan Rincian.', 'ok');
+          } }] });
+      }
+    });
+    hitung();
+  }
+  /* Impor massal Renja (pagu/target/rencana TW) atau Rincian Belanja dari CSV */
+  function formImporRenja() {
+    var JENIS = {
+      renja: { judul: 'Renja / pagu & target per subkegiatan', kol: ['Kode_Subkegiatan', 'Pagu', 'Pagu_Perubahan', 'Sumber_Dana', 'Target_Awal', 'Target_Perubahan', 'Satuan', 'PPTK', 'Kode_Wilayah', 'Rencana_Fisik_TW1', 'Rencana_Fisik_TW2', 'Rencana_Fisik_TW3', 'Rencana_Fisik_TW4', 'Rencana_Keu_TW1', 'Rencana_Keu_TW2', 'Rencana_Keu_TW3', 'Rencana_Keu_TW4'],
+        contoh: '1.04.02.2.02.0001;250000000;;DAU;2;;Unit;Nama PPTK;;10;40;75;100;25000000;100000000;187500000;250000000' },
+      rincian: { judul: 'Rincian belanja (banyak baris per subkegiatan)', kol: ['Kode_Subkegiatan', 'Kode_Rekening', 'Uraian', 'Koefisien', 'Volume', 'Satuan', 'Harga_Satuan', 'Jumlah', 'Jumlah_Perubahan', 'Sumber_Dana', 'Keterangan'],
+        contoh: '1.04.02.2.02.0001;5.1.02.01.01.0024;Belanja Alat Tulis Kantor;10 Rim;10;Rim;65000;;;DAU;\n1.04.02.2.02.0001;5.1.02.01.01.0052;Belanja Makanan dan Minuman Rapat;40 Org x 1 Kl;40;Kotak;35000;;;DAU;' }
+    };
+    var jenis = 'renja', rows = [];
+    var m = R.modal({ judul: 'Impor Renja / RKA ' + B().tahun, lebar: true, tanpaFokus: true,
+      isi: '<div class="tab-pil" style="margin-bottom:0"><button data-j="renja" class="aktif">Renja (pagu & target)</button><button data-j="rincian">Rincian Belanja</button></div><p class="muted" style="margin:0" data-ket></p>' +
+        '<div class="baris"><button class="btn" type="button" data-templat>' + ikon('unduh') + 'Unduh templat CSV</button><label class="btn">' + ikon('unggah') + 'Pilih berkas CSV<input type="file" accept=".csv,.txt,.tsv" hidden data-berkas></label></div>' +
+        '<div class="field"><label>…atau tempel sel dari Excel (baris pertama = judul kolom)</label><textarea rows="5" data-tempel></textarea></div><div data-pratinjau class="kecil muted"></div><div data-hasil class="kecil"></div>',
+      tombol: [{ teks: 'Batal', tutup: true }, { teks: 'Uji coba', ikon: 'cari', klik: function () { return kirim(true); } }, { teks: 'Impor', kelas: 'utama', ikon: 'unggah', klik: function () { return kirim(false); } }] });
+    var ket = function () {
+      $('[data-ket]', m.el).innerHTML = JENIS[jenis].judul + '. Kolom: <code>' + JENIS[jenis].kol.join(', ') + '</code>. Subkegiatan dicocokkan lewat <b>Kode_Subkegiatan</b> (harus sudah ada di pohon kinerja). Kolom kosong = tidak diubah.' +
+        (jenis === 'rincian' ? ' <b>Rincian lama subkegiatan yang ada di berkas akan diganti</b> dengan isi berkas; subkegiatan yang belum punya Renja otomatis memakai total rincian sebagai pagu.' : ' Rencana TW diisi kumulatif; sistem membaginya menjadi 12 bulan.');
+      $$('[data-j]', m.el).forEach(function (b) { b.classList.toggle('aktif', b.getAttribute('data-j') === jenis); });
+    };
+    var tampil = function () { $('[data-pratinjau]', m.el).innerHTML = rows.length ? rows.length + ' baris terbaca. Kolom: ' + esc(Object.keys(rows[0]).join(', ')) : ''; $('[data-hasil]', m.el).innerHTML = ''; };
+    var kirim = function (uji) {
+      if (!rows.length) return Promise.reject(new R.ApiError('VALIDATION', 'Belum ada baris yang terbaca.'));
+      return T('renja.impor', { jenis: jenis, rows: rows, ujiCoba: uji }).then(function (r) {
+        $('[data-hasil]', m.el).innerHTML = (uji ? '<b>Hasil uji coba</b> (belum ditulis): ' : '<b>Impor selesai</b>: ') + r.sub + ' subkegiatan, ' + r.tambah + ' baris baru, ' + r.ubah + ' diperbarui' + (r.hapus ? ', ' + r.hapus + ' baris lama dihapus' : '') + ', ' + r.lewati + ' dilewati. Total ' + F.rp(r.total) + '.' +
+          (r.galat.length ? '<br><span style="color:var(--danger)">' + r.galat.slice(0, 10).map(esc).join('<br>') + (r.galat.length > 10 ? '<br>… ' + (r.galat.length - 10) + ' lainnya' : '') + '</span>' : '');
+        if (!uji) { R.toast('Impor selesai.', 'ok'); Router.muatUlang(); }
+        return false;
+      });
+    };
+    m.el.addEventListener('click', function (e) { var b = e.target.closest('[data-j]'); if (b) { jenis = b.getAttribute('data-j'); rows = []; ket(); tampil(); } });
+    $('[data-templat]', m.el).onclick = function () { R.ekspor.unduh('templat-' + jenis + '-' + B().tahun + '.csv', new Blob(['﻿' + JENIS[jenis].kol.join(';') + '\n' + JENIS[jenis].contoh + '\n'], { type: 'text/csv' })); };
+    $('[data-berkas]', m.el).onchange = function (e) { var f = e.target.files[0]; if (!f) return; var fr = new FileReader(); fr.onload = function () { rows = parseCsv(String(fr.result)); tampil(); }; fr.readAsText(f); };
+    $('[data-tempel]', m.el).oninput = function (e) { rows = parseCsv(e.target.value); tampil(); };
+    ket();
   }
   function parseCsv(teks) {
     var pemisah = teks.indexOf('\t') > -1 ? '\t' : (teks.split('\n')[0].split(';').length > teks.split('\n')[0].split(',').length ? ';' : ','), rows = [], cur = [], f = '', q = false;
@@ -261,7 +479,7 @@
         if (ctx.basi()) return; var d = h[0], q = st.cari.toLowerCase();
         var rows = d.rows.filter(function (r) { return (!st.sd || r.sumberDana.indexOf(st.sd) > -1) && (!st.status || (st.status === 'Perubahan' ? r.pagu !== r.paguAwal : r.pagu === r.paguAwal)) && (!q || (r.kode + ' ' + r.uraian).toLowerCase().indexOf(q) > -1); });
         var t = d.total, selisih = t.pagu - t.paguAwal;
-        var html = kepala('Renaksi & Monitoring Kinerja', 'Pemantauan rencana aksi, capaian fisik, dan realisasi anggaran sebelum &amp; setelah perubahan · Tahun ' + esc(d.tahun), '<button class="btn" data-xls>' + ikon('tabel') + 'Unduh Excel</button><button class="btn" data-pdf>' + ikon('pdf') + 'Unduh PDF</button>');
+        var html = kepala('Renaksi & Monitoring Kinerja', 'Pemantauan rencana aksi, capaian fisik, dan realisasi anggaran sebelum &amp; setelah perubahan · Tahun ' + esc(d.tahun), (bisa('superadmin') ? '<button class="btn" data-impor-renja>' + ikon('unggah') + 'Impor Renja/RKA</button>' : '') + '<button class="btn" data-xls>' + ikon('tabel') + 'Unduh Excel</button><button class="btn" data-pdf>' + ikon('pdf') + 'Unduh PDF</button>');
         html += '<div class="ringkasan mb"><div class="grid g3 mb">' +
           '<div class="kpi"><span class="ikon-kpi" style="background:#C6E9F8;color:var(--sidebar)">' + ikon('dompet') + '</span><div><div class="label">Total Pagu Sebelum Perubahan</div><div class="nilai">' + F.rpR(t.paguAwal) + '</div></div></div>' +
           '<div class="kpi"><span class="ikon-kpi">' + ikon('segar') + '</span><div><div class="label">Total Pagu Setelah Perubahan / Revisi</div><div class="nilai">' + F.rpR(t.pagu) + ' ' + (selisih ? '<span class="chip ok">' + (selisih > 0 ? '+' : '') + F.rpR(selisih) + '</span>' : '') + '</div></div></div>' +
@@ -272,20 +490,22 @@
           '<label class="cari" style="width:min(320px,100%)"><input data-cari value="' + esc(st.cari) + '" placeholder="Cari subkegiatan atau kode…">' + ikon('cari') + '</label></div>';
         var baris = rows.map(function (r) {
           var dp = r.pagu - r.paguAwal, dt = r.target - r.targetAwal;
-          return '<tr>' + td('Subkegiatan', '<div class="baris" style="gap:6px;margin-bottom:4px"><span class="kode chip garis">' + esc(r.kode) + '</span><span class="chip diajukan">' + esc(r.namaBidang) + '</span></div><b style="font-weight:500">' + esc(r.uraian) + '</b><div class="kecil muted">' + esc(r.namaWilayah) + (r.pptk ? ' · PPTK ' + esc(r.pptk) : '') + '</div>') +
+          return '<tr>' + td('Subkegiatan', '<div class="baris" style="gap:6px;margin-bottom:4px"><span class="kode chip garis">' + esc(r.kode) + '</span><span class="chip diajukan">' + esc(r.namaBidang) + '</span></div><a href="javascript:void 0" data-detail="' + esc(r.id) + '" style="font-weight:500;color:inherit">' + esc(r.uraian) + '</a><div class="kecil muted">' + esc(r.namaWilayah) + (r.pptk ? ' · PPTK ' + esc(r.pptk) : '') + ' · <a href="javascript:void 0" data-detail="' + esc(r.id) + '" data-ke="rinci">' + (r.nRinci ? r.nRinci + ' rincian belanja' : 'rincian belum diisi') + '</a></div>') +
             td('Sumber Dana', r.sumberDana.map(function (s) { return '<span class="chip ' + (/Otsus/.test(s) ? 'ok' : 'menunggu') + '">' + esc(s) + '</span>'; }).join(' ') || '–') +
             td('Pagu Sebelum', F.rp(r.paguAwal), 1) + td('Pagu Setelah', F.rp(r.pagu) + '<div class="kecil" style="color:' + (dp ? 'var(--mint-line)' : 'var(--text-muted)') + '">' + (dp ? (dp > 0 ? '↑ +' : '↓ ') + F.rpR(dp) : 'Tetap') + '</div>', 1) +
             td('Target Sebelum', esc(r.targetAwal + ' ' + r.satuan), 1) + td('Target Setelah', esc(r.target + ' ' + r.satuan) + (dt ? '<div class="kecil" style="color:var(--mint-line)">' + (dt > 0 ? '↑ +' : '↓ ') + dt + '</div>' : ''), 1) +
-            td('Realisasi', F.rp(r.keu) + '<div class="bar" style="margin-top:4px"><i style="width:' + Math.min(100, r.serapan) + '%"></i></div><div class="kecil muted">' + F.pct(r.serapan) + '</div>', 1) + td('Fisik', F.pct(r.fisik), 1) +
-            (bisa('superadmin') ? td('', '<button class="ikon-btn" data-edit="' + esc(r.id) + '" aria-label="Ubah pagu & target">' + ikon('edit') + '</button>') : '') + '</tr>';
+            td('Realisasi', F.rp(r.keu) + '<div class="bar" style="margin-top:4px"><i style="width:' + Math.min(100, r.serapan) + '%"></i></div><div class="kecil muted">' + F.pct(r.serapan) + '</div>', 1) + td('Fisik', F.pct(r.fisik) + (r.rencanaFisik !== null && r.rencanaFisik !== undefined ? '<div class="kecil" style="color:' + (r.fisik < r.rencanaFisik ? 'var(--danger)' : 'var(--text-muted)') + '">rencana ' + F.pct(r.rencanaFisik) + '</div>' : ''), 1) +
+            td('', '<span style="white-space:nowrap"><button class="ikon-btn" data-detail="' + esc(r.id) + '" aria-label="Detail & rincian">' + ikon('mata') + '</button>' + (bisa('superadmin') ? '<button class="ikon-btn" data-edit="' + esc(r.id) + '" aria-label="Ubah pagu & target">' + ikon('edit') + '</button>' : '') + '</span>') + '</tr>';
         });
-        html += tbl([{ l: 'Kode & Nama Subkegiatan' }, { l: 'Sumber Dana' }, { l: 'Pagu Sebelum', n: 1 }, { l: 'Pagu Setelah', n: 1 }, { l: 'Target Sebelum', n: 1 }, { l: 'Target Setelah', n: 1 }, { l: 'Realisasi', n: 1 }, { l: 'Fisik', n: 1 }].concat(bisa('superadmin') ? [{ l: '' }] : []), baris);
+        html += tbl([{ l: 'Kode & Nama Subkegiatan' }, { l: 'Sumber Dana' }, { l: 'Pagu Sebelum', n: 1 }, { l: 'Pagu Setelah', n: 1 }, { l: 'Target Sebelum', n: 1 }, { l: 'Target Setelah', n: 1 }, { l: 'Realisasi', n: 1 }, { l: 'Fisik', n: 1 }, { l: '' }], baris);
         ctx.el.innerHTML = html;
         pasangFilter(ctx, st, function () { Router.tampilkan({ diam: true }); });
         ctx.on('input', '[data-cari]', R.debounce(function (e) { st.cari = e.target.value; Router.tampilkan({ diam: true }); setTimeout(function () { var i = $('[data-cari]'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 20); }, 250));
         ctx.on('click', '[data-edit]', function (e, b) { formRenja(b.getAttribute('data-edit'), d.rows.filter(function (r) { return r.id === b.getAttribute('data-edit'); })[0]); });
-        var kol = ['Kode', 'Subkegiatan', 'Bidang', 'Sumber Dana', 'Pagu Sebelum', 'Pagu Setelah', 'Target Sebelum', 'Target Setelah', 'Satuan', 'Realisasi', 'Serapan %', 'Fisik %'];
-        var data = function () { return rows.map(function (r) { return [r.kode, r.uraian, r.namaBidang, r.sumberDana.join(', '), r.paguAwal, r.pagu, r.targetAwal, r.target, r.satuan, r.keu, Math.round(r.serapan * 10) / 10, Math.round(r.fisik * 10) / 10]; }); };
+        ctx.on('click', '[data-detail]', function (e, b) { e.preventDefault(); detailSub(b.getAttribute('data-detail'), b.getAttribute('data-ke') || ''); });
+        ctx.on('click', '[data-impor-renja]', formImporRenja);
+        var kol = ['Kode', 'Subkegiatan', 'Kegiatan', 'Program', 'Bidang', 'Sumber Dana', 'Lokasi', 'PPTK', 'Pagu Sebelum', 'Pagu Setelah', 'Total Rincian', 'Target Sebelum', 'Target Setelah', 'Satuan', 'Realisasi', 'Serapan %', 'Rencana Fisik %', 'Fisik %'];
+        var data = function () { return rows.map(function (r) { return [r.kode, r.uraian, r.kegiatan, r.program, r.namaBidang, r.sumberDana.join(', '), r.namaWilayah, r.pptk, r.paguAwal, r.pagu, r.totalRinci, r.targetAwal, r.target, r.satuan, r.keu, Math.round(r.serapan * 10) / 10, r.rencanaFisik === null || r.rencanaFisik === undefined ? '' : r.rencanaFisik, Math.round(r.fisik * 10) / 10]; }); };
         ctx.on('click', '[data-xls]', function () { R.ekspor.excel('renaksi-' + d.tahun, 'Renaksi & Monitoring Kinerja Tahun ' + d.tahun, kol, data()); });
         ctx.on('click', '[data-pdf]', function () { R.ekspor.pdf('Renaksi ' + d.tahun, '<h1>RENAKSI &amp; MONITORING KINERJA TAHUN ' + esc(d.tahun) + '</h1>' + R.ekspor.tabelHtml(kol, data()), true); });
       });

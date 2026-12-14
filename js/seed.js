@@ -172,7 +172,21 @@ CC.dataContoh = function (tahun, opsi) {
     ['Batas input realisasi Triwulan II', 'Realisasi Triwulan', tahun + '-07-10', '']
   ].map(function (k, x) { return { ID: 'KAL-' + tahun + '-' + CC.pad(x + 1, 3), Agenda: k[0], Jenis_Laporan: k[1], Tenggat: k[2], Bidang: k[3], Keterangan: '', Status_Kelengkapan: '', Persen_Kelengkapan: '' }; });
   var catatan = [{ ID: 'CP-' + tahun + '-0001', Rujukan: 'PK-0023', Isi_Catatan: 'Percepat penataan kawasan kumuh pesisir Teluk Arguni. Koordinasikan jadwal kapal material dengan distrik.', Dari: 'Drs. Yohanis Rumbewas, M.Si', Waktu: tahun + '-11-18 08:15', Ditindaklanjuti: 'Belum' }];
-  var out = { Pohon_Kinerja: pohon, Kamus_Indikator: ind, Renja_RKA: renja, Realisasi: real, SPM_Perumahan: spm, Data_Dukung: dd, Kalender_Kinerja: kal, Catatan_Pimpinan: catatan };
+  /* rencana bulanan (kurva S) + rincian belanja contoh: komposisi honor 8%, bahan 22%, jasa 10%, modal 60% dari pagu */
+  var kurva = [2, 5, 10, 18, 27, 37, 48, 60, 72, 84, 94, 100], rinci = [], nr = 1;
+  renja.forEach(function (r) {
+    var pg = CC.num(r.Pagu_Perubahan !== '' ? r.Pagu_Perubahan : r.Pagu);
+    r.Rencana_Fisik = kurva.join(';'); r.Rencana_Keuangan = kurva.map(function (p) { return Math.round(pg * p / 100); }).join(';');
+    var porsi = [['5.1.02.02.01.0003', 'Honorarium Tim Pelaksana Kegiatan', 'Orang/Bulan', 1500000, .08], ['5.1.02.01.01.0024', 'Belanja Alat/Bahan untuk Kegiatan Kantor-Alat Tulis Kantor', 'Paket', 2500000, .07],
+      ['5.1.02.01.01.0004', 'Belanja Bahan-Bahan Bangunan dan Konstruksi', 'Paket', 25000000, .15], ['5.1.02.02.01.0026', 'Belanja Jasa Tenaga Administrasi', 'Orang/Bulan', 3000000, .10], ['5.1.02.04.01.0001', 'Belanja Perjalanan Dinas Biasa', 'Orang/Kali', 4500000, .10], ['5.2.03.01.01.0001', 'Belanja Modal Bangunan Gedung Tempat Tinggal', 'Paket', 100000000, .50]];
+    var sisa = pg;
+    porsi.forEach(function (p, i) {
+      var j = i === porsi.length - 1 ? sisa : Math.round(pg * p[4] / 1000) * 1000; sisa -= j;
+      var vol = Math.max(1, Math.round(j / p[3]));
+      rinci.push({ ID: 'RB-' + tahun + '-' + CC.pad(nr++, 5), Tahun: tahun, ID_Subkegiatan: r.ID_Subkegiatan, Kode_Rekening: p[0], Uraian: p[1], Koefisien: vol + ' ' + p[2], Volume: vol, Satuan: p[2], Harga_Satuan: Math.round(j / vol), Jumlah: j, Jumlah_Perubahan: '', Sumber_Dana: r.Sumber_Dana, Keterangan: '' });
+    });
+  });
+  var out = { Pohon_Kinerja: pohon, Kamus_Indikator: ind, Renja_RKA: renja, Rincian_Belanja: rinci, Realisasi: real, SPM_Perumahan: spm, Data_Dukung: dd, Kalender_Kinerja: kal, Catatan_Pimpinan: catatan };
   if (opsi.pengguna) {
     out.Pengguna = [
       ['kasubag.perencanaan@kaimanakab.go.id', 'Hendra Wijaya, S.Kom', '198504122010011001', 'Kasubag Perencanaan dan Pelaporan', 'SEMUA', 'superadmin', '081344001001'],
