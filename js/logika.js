@@ -6,7 +6,7 @@
  * peramban (frontend/js/logika.js adalah salinan persis berkas ini).
  * ===================================================================== */
 var CC = (typeof CC !== 'undefined' && CC) ? CC : {};
-CC.VERSI = '1.1.0';
+CC.VERSI = '1.2.0';
 CC.A = {};
 
 /* ---------------------------------------------------------------------
@@ -28,6 +28,7 @@ CC.SKEMA = {
     Renja_RKA: ['ID', 'Tahun', 'ID_Subkegiatan', 'Pagu', 'Pagu_Perubahan', 'Sumber_Dana', 'Kode_Wilayah', 'PPTK', 'Target_Awal', 'Target_Perubahan', 'Satuan', 'Status', 'Rencana_Fisik', 'Rencana_Keuangan'],
     Rincian_Belanja: ['ID', 'Tahun', 'ID_Subkegiatan', 'Kode_Rekening', 'Uraian', 'Koefisien', 'Volume', 'Satuan', 'Harga_Satuan', 'Jumlah', 'Jumlah_Perubahan', 'Sumber_Dana', 'Keterangan'],
     Realisasi: ['ID', 'Tahun', 'Bulan', 'Triwulan', 'ID_Indikator', 'ID_Subkegiatan', 'Target', 'Realisasi_Output', 'Progres_Fisik_Persen', 'Realisasi_Keuangan_Rp', 'Kode_Wilayah', 'Catatan_Kendala', 'Status_Validasi', 'Catatan_Verifikator', 'Diinput_Oleh', 'Waktu_Input', 'Diverifikasi_Oleh', 'Waktu_Verifikasi'],
+    Realisasi_Rincian: ['ID', 'Tahun', 'Bulan', 'ID_Subkegiatan', 'ID_Rincian', 'Kode_Rekening', 'Uraian', 'Realisasi_Rp', 'Diinput_Oleh', 'Waktu_Input'],
     SPM_Perumahan: ['ID', 'Tahun', 'Jenis_Layanan', 'Kode_Wilayah', 'Jumlah_Sasaran', 'Satuan', 'Terlayani', 'Persen_Capaian', 'Bidang', 'Status_Validasi', 'Catatan_Verifikator', 'Diinput_Oleh', 'Waktu'],
     Data_Dukung: ['ID', 'Tabel_Rujukan', 'ID_Rujukan', 'Jenis_Bukti', 'Nama_Berkas', 'URL_Drive', 'File_ID', 'Latitude', 'Longitude', 'Tanggal_Ambil', 'Pengunggah', 'Waktu_Unggah'],
     Kalender_Kinerja: ['ID', 'Agenda', 'Jenis_Laporan', 'Tenggat', 'Bidang', 'Keterangan', 'Status_Kelengkapan', 'Persen_Kelengkapan'],
@@ -62,7 +63,7 @@ CC.MENU = [
 ];
 CC.STATUS = { DRAF: 'Draf', DIAJUKAN: 'Diajukan', MENUNGGU: 'Menunggu Verifikasi', KEMBALI: 'Dikembalikan', OK: 'Terverifikasi', KUNCI: 'Terkunci' };
 CC.JENIS_SPM = ['Rehabilitasi rumah korban bencana', 'Fasilitasi rumah warga terdampak relokasi'];
-CC.SUMBER_DANA = ['DAU', 'DAK Fisik', 'Otsus 1%', 'DBH', 'APBD Kab', 'Lainnya'];
+CC.SUMBER_DANA = ['DAU', 'DBH SDA Pertambangan Minyak Bumi-Papua-Infrastruktur', 'Dana Otonomi Khusus 1%-Papua-Sosial', 'Dana Otonomi Khusus 1%-Papua-Administrasi Pemerintahan', 'Sisa DBH SDA Pertambangan Gas Alam-Papua-Infrastruktur', 'DAK Fisik', 'Otsus 1%', 'DBH', 'APBD Kab', 'Lainnya'];
 CC.JENIS_BUKTI = ['Foto', 'Berita Acara', 'Daftar Penerima', 'Dokumen Legal', 'Data Spasial'];
 CC.JENIS_LAPORAN_KAL = ['Renja', 'RKA', 'Realisasi Bulanan', 'Realisasi Triwulan', 'LKIP', 'LPPD', 'SPM', 'Lainnya'];
 CC.PENGATURAN_BAWAAN = {
@@ -278,7 +279,7 @@ CC.model = function (opsi) {
     if (opsi.bidang && bid !== opsi.bidang) return;
     if (opsi.distrik && CC.distrikDari(wil) !== opsi.distrik) return;
     var pagu0 = 0, pagu1 = 0, sd = {};
-    rj.forEach(function (r) { pagu0 += CC.num(r.Pagu); pagu1 += CC.num(CC.adaNilai(r.Pagu_Perubahan) ? r.Pagu_Perubahan : r.Pagu); if (r.Sumber_Dana) sd[r.Sumber_Dana] = 1; });
+    rj.forEach(function (r) { pagu0 += CC.num(r.Pagu); pagu1 += CC.num(CC.adaNilai(r.Pagu_Perubahan) ? r.Pagu_Perubahan : r.Pagu); if (r.Sumber_Dana) String(r.Sumber_Dana).split(/\s*[+;]\s*/).forEach(function (x) { if (x) sd[x] = 1; }); });
     var indOut = (indByPohon[n.ID] || []).filter(function (i) { return i.Jenis === 'Output'; })[0] || (indByPohon[n.ID] || [])[0] || null;
     var r0 = rj[0] || {};
     var s = {
@@ -660,6 +661,16 @@ CC.rincianSub = function (idSub, tahun) {
     .sort(function (a, b) { return String(a.Kode_Rekening).localeCompare(String(b.Kode_Rekening)) || String(a.ID).localeCompare(String(b.ID)); });
 };
 CC.jumlahRinci = function (r) { return CC.adaNilai(r.Jumlah) && r.Jumlah !== '' ? CC.num(r.Jumlah) : CC.num(r.Volume) * CC.num(r.Harga_Satuan); };
+/* anggaran efektif satu baris rincian: Jumlah_Perubahan bila diisi, selain itu Jumlah */
+CC.anggaranRinci = function (r) { return CC.adaNilai(r.Jumlah_Perubahan) && r.Jumlah_Perubahan !== '' ? CC.num(r.Jumlah_Perubahan) : CC.jumlahRinci(r); };
+/* realisasi keuangan per kode rekening (tabel Realisasi_Rincian) milik satu subkegiatan */
+CC.realRinciSub = function (idSub, tahun) { return CC.semua('Realisasi_Rincian', tahun).filter(function (r) { return r.ID_Subkegiatan === idSub; }); };
+/* bulan-bulan yang realisasi keuangannya dihitung dari rincian: { idSub: { bulan: true } } */
+CC.bulanDariRinci = function (tahun) {
+  var o = {};
+  CC.semua('Realisasi_Rincian', tahun).forEach(function (r) { if (!CC.num(r.Realisasi_Rp)) return; (o[r.ID_Subkegiatan] = o[r.ID_Subkegiatan] || {})[CC.num(r.Bulan)] = true; });
+  return o;
+};
 CC.cekAksesSub = function (ctx, idSub) {
   var P = CC.pohon(), n = P.map[idSub];
   if (!n || n.Level !== 'Subkegiatan') throw CC.galat('NOT_FOUND', 'Subkegiatan tidak ditemukan.');
@@ -682,12 +693,24 @@ CC.aksi('renja.detail', { roles: ['superadmin', 'pimpinan', 'kabid', 'operator',
       keu: r ? CC.num(r.Realisasi_Keuangan_Rp) : null, keuKum: r ? kum : null, fisik: r && CC.adaNilai(r.Progres_Fisik_Persen) && r.Progres_Fisik_Persen !== '' ? CC.num(r.Progres_Fisik_Persen) : null,
       output: r && r.Realisasi_Output !== '' ? CC.num(r.Realisasi_Output) : null, status: r ? r.Status_Validasi : '', kendala: r ? r.Catatan_Kendala : '' });
   }
+  /* realisasi per kode rekening: real[idRincian] = 12 angka (null = belum diisi) */
+  var rr = CC.realRinciSub(n.ID, tahun), realBy = {}, yatim = {}, realBulan = [null, null, null, null, null, null, null, null, null, null, null, null];
+  var kosong12 = function () { return [null, null, null, null, null, null, null, null, null, null, null, null]; };
   var rows = CC.rincianSub(n.ID, tahun).map(function (r) {
     var j = CC.jumlahRinci(r);
+    realBy[r.ID] = kosong12();
     return { id: r.ID, kode: r.Kode_Rekening, uraian: r.Uraian, koefisien: r.Koefisien, volume: r.Volume === '' ? '' : CC.num(r.Volume), satuan: r.Satuan,
       harga: r.Harga_Satuan === '' ? '' : CC.num(r.Harga_Satuan), jumlah: j, jumlahPerubahan: CC.adaNilai(r.Jumlah_Perubahan) && r.Jumlah_Perubahan !== '' ? CC.num(r.Jumlah_Perubahan) : null,
       sumberDana: r.Sumber_Dana, ket: r.Keterangan };
   });
+  rr.forEach(function (x) {
+    var b = CC.num(x.Bulan), v = CC.num(x.Realisasi_Rp); if (b < 1 || b > 12 || !v) return;
+    var a = realBy[x.ID_Rincian];
+    if (!a) { var ky = x.ID_Rincian || x.Kode_Rekening; if (!yatim[ky]) yatim[ky] = { id: x.ID_Rincian, kode: x.Kode_Rekening, uraian: x.Uraian, real: kosong12() }; a = yatim[ky].real; }
+    a[b - 1] = (a[b - 1] || 0) + v; realBulan[b - 1] = (realBulan[b - 1] || 0) + v;
+  });
+  rows.forEach(function (r) { r.real = realBy[r.id]; r.realKum = r.real.reduce(function (s, v) { return s + (v || 0); }, 0); });
+  bulan.forEach(function (b) { b.keuRinci = realBulan[b.bulan - 1] !== null; });
   var tot0 = 0, tot1 = 0; rows.forEach(function (r) { tot0 += r.jumlah; tot1 += r.jumlahPerubahan === null ? r.jumlah : r.jumlahPerubahan; });
   return {
     tahun: tahun, id: n.ID, kode: n.Kode_Rekening, uraian: n.Uraian, bidang: s.bidang, namaBidang: s.namaBidang,
@@ -698,7 +721,9 @@ CC.aksi('renja.detail', { roles: ['superadmin', 'pimpinan', 'kabid', 'operator',
       targetAwal: s.targetAwal, target: s.target, satuan: s.satuan, status: s.statusRenja },
     realisasi: { keu: s.keuKum, serapan: s.serapan, fisik: s.fisik, output: s.output, capaianOutput: s.capaianOutput },
     bulan: bulan, rencanaAda: !!(rf || rk),
-    rincian: { rows: rows, total: tot0, totalPerubahan: tot1, selisih: rows.length ? tot1 - s.pagu : null }
+    rincian: { rows: rows, total: tot0, totalPerubahan: tot1, selisih: rows.length ? tot1 - s.pagu : null, realBulan: realBulan,
+      yatim: Object.keys(yatim).map(function (k) { var y = yatim[k]; y.realKum = y.real.reduce(function (s, v) { return s + (v || 0); }, 0); return y; }) },
+    terkunci: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (b) { return CC.periodeTerkunci(tahun, b); })
   };
 } });
 
@@ -725,7 +750,7 @@ CC.tulisRincian = function (ctx, idSub, tahun, rows, uji) {
     var vol = CC.angkaRp(x.volume), hrg = CC.angkaRp(x.harga), jml = CC.angkaRp(x.jumlah), jmlP = CC.angkaRp(x.jumlahPerubahan);
     var d = { Kode_Rekening: CC.bersih(x.kode, 40), Uraian: CC.bersih(x.uraian, 300), Koefisien: CC.bersih(x.koefisien, 120), Volume: vol, Satuan: CC.bersih(x.satuan, 40),
       Harga_Satuan: hrg, Jumlah: jml !== '' ? jml : (vol !== '' && hrg !== '' ? vol * hrg : ''),
-      Jumlah_Perubahan: jmlP, Sumber_Dana: CC.bersih(x.sumberDana, 40), Keterangan: CC.bersih(x.ket, 300) };
+      Jumlah_Perubahan: jmlP, Sumber_Dana: CC.bersih(x.sumberDana, 120), Keterangan: CC.bersih(x.ket, 300) };
     if (!d.Uraian && !d.Kode_Rekening) return;
     hasil.total += CC.num(d.Jumlah_Perubahan !== '' ? d.Jumlah_Perubahan : d.Jumlah);
     var r = x.id && byId[x.id] && !pakai[x.id] ? byId[x.id] : null;
@@ -817,7 +842,7 @@ CC.aksi('real.list', { roles: ['superadmin', 'kabid', 'operator', 'keuangan'], f
   if (ctx.u.Peran === 'keuangan') bid = null;
   var m = CC.model({ tahun: tahun, sampai: 12, bidang: bid || p.bidang || '' }), mw = CC.mapWilayah();
   var catatan = CC.semua('Catatan_Pimpinan', tahun);
-  var bukti = CC.semua('Data_Dukung', tahun), nBukti = {};
+  var bukti = CC.semua('Data_Dukung', tahun), nBukti = {}, dariRinci = CC.bulanDariRinci(tahun);
   bukti.forEach(function (b) { nBukti[b.ID_Rujukan] = (nBukti[b.ID_Rujukan] || 0) + 1; });
   var subs = m.subs.map(function (s) {
     var r = s.bulan[bulan] || null, sebelum = { fisik: 0, output: 0, keu: 0 };
@@ -827,6 +852,7 @@ CC.aksi('real.list', { roles: ['superadmin', 'kabid', 'operator', 'keuangan'], f
       sumberDana: s.sumberDana, wilayah: s.wilayah, namaWilayah: CC.namaWilayah(s.wilayah, mw), indikator: s.indikator ? { id: s.indikator.ID, nama: s.indikator.Nama_Indikator, satuan: s.indikator.Satuan } : null,
       fisikKum: s.fisik, keuKum: s.keuKum, serapan: s.serapan, sebelum: sebelum, bulanIsi: bulanIsi,
       baris: r ? { id: r.ID, output: r.Realisasi_Output, fisik: r.Progres_Fisik_Persen, keu: r.Realisasi_Keuangan_Rp, wilayah: r.Kode_Wilayah, kendala: r.Catatan_Kendala, status: r.Status_Validasi, catatanVer: r.Catatan_Verifikator, oleh: r.Diinput_Oleh, waktu: r.Waktu_Input, bukti: nBukti[r.ID] || 0 } : null,
+      keuRinci: !!(dariRinci[s.id] && dariRinci[s.id][bulan]),
       arahan: catatan.filter(function (c) { return c.Rujukan === s.id && String(c.Ditindaklanjuti) !== 'Ya'; }).map(function (c) { return { id: c.ID, isi: c.Isi_Catatan, dari: c.Dari, waktu: c.Waktu }; }) };
   });
   var iku = [];
@@ -868,6 +894,8 @@ CC.aksi('real.simpan', { roles: ['superadmin', 'kabid', 'operator', 'keuangan'],
     if (!adalahIku && p.wilayah !== undefined) d.Kode_Wilayah = CC.bersih(p.wilayah);
     if (p.kendala !== undefined) d.Catatan_Kendala = CC.bersih(p.kendala, 1500);
   }
+  /* bulan yang keuangannya sudah diisi per kode rekening: nilai keu hanya berasal dari real.simpanRinci */
+  if (!adalahIku && bolehKeu && !ctx._dariRinci && CC.realRinciSub(sub.ID, tahun).some(function (x) { return CC.num(x.Bulan) === bulan && CC.num(x.Realisasi_Rp); })) bolehKeu = false;
   if (!adalahIku && bolehKeu && CC.adaNilai(p.keu) && p.keu !== '') {
     var k = CC.num(p.keu); if (k < 0) f.keu = 'Tidak boleh negatif';
     var pagu = 0; renja.forEach(function (r) { pagu += CC.num(CC.adaNilai(r.Pagu_Perubahan) && r.Pagu_Perubahan !== '' ? r.Pagu_Perubahan : r.Pagu); });
@@ -913,6 +941,57 @@ CC.aksi('real.simpan', { roles: ['superadmin', 'kabid', 'operator', 'keuangan'],
   CC.tambah('Realisasi', [baru], tahun); CC.audit(ctx, 'Tambah', 'Realisasi', baru.ID, null, baru, tahun);
   if (aksiStatus === 'ajukan') CC.notifPengajuan(ctx, [baru], st, tahun);
   return { id: baru.ID, status: st };
+} });
+/* Realisasi keuangan per kode rekening (rincian belanja) untuk satu subkegiatan & satu bulan.
+ * Total bulan itu otomatis ditulis ke Realisasi.Realisasi_Keuangan_Rp lewat real.simpan (validasi pagu, status & kunci periode ikut berlaku). */
+CC.aksi('real.simpanRinci', { roles: ['superadmin', 'keuangan'], tulis: true, fn: function (ctx, p) {
+  var tahun = String(p.tahun || CC.tahunAktif()), bulan = CC.num(p.bulan), P = CC.pohon(), peran = ctx.u.Peran;
+  if (bulan < 1 || bulan > 12) throw CC.galat('VALIDATION', 'Bulan tidak valid.');
+  var sub = P.map[p.idSub]; if (!sub || sub.Level !== 'Subkegiatan') throw CC.galat('NOT_FOUND', 'Subkegiatan tidak ditemukan.');
+  var bid = CC.bidangSaya(ctx); if (bid && peran !== 'keuangan' && P.bidangOf(sub.ID) !== bid) throw CC.galat('FORBIDDEN', 'Subkegiatan ini milik bidang lain.');
+  if (CC.periodeTerkunci(tahun, bulan) && peran !== 'superadmin') throw CC.galat('LOCKED', 'Periode ' + CC.BULAN[bulan] + ' ' + tahun + ' sudah dikunci.');
+  var rinci = CC.rincianSub(sub.ID, tahun), byId = {}; rinci.forEach(function (r) { byId[r.ID] = r; });
+  if (!rinci.length) throw CC.galat('VALIDATION', 'Rincian belanja subkegiatan ini belum diisi.');
+  var lama = CC.realRinciSub(sub.ID, tahun), f = {}, kirim = {};
+  (p.rows || []).forEach(function (x) {
+    var id = String(x.idRincian || ''); if (!byId[id]) return;
+    var v = CC.angkaRp(x.rp); v = v === '' ? 0 : v;
+    if (v < 0) f['r_' + id] = 'Tidak boleh negatif';
+    kirim[id] = v;
+  });
+  if (!Object.keys(kirim).length) throw CC.galat('VALIDATION', 'Tidak ada baris rincian yang dikirim.');
+  /* kumulatif per kode rekening tidak boleh melebihi anggarannya */
+  Object.keys(kirim).forEach(function (id) {
+    var lain = 0; lama.forEach(function (x) { if (x.ID_Rincian === id && CC.num(x.Bulan) !== bulan) lain += CC.num(x.Realisasi_Rp); });
+    var ang = CC.anggaranRinci(byId[id]);
+    if (ang && lain + kirim[id] > ang + 0.5) f['r_' + id] = 'Kumulatif ' + CC.rp(lain + kirim[id]) + ' melebihi anggaran ' + CC.rp(ang);
+  });
+  if (Object.keys(f).length) throw CC.galat('VALIDATION', 'Periksa kembali realisasi per kode rekening.', f);
+  /* total bulan ini = baris yang dikirim + baris lama yang tidak dikirim */
+  var total = 0;
+  lama.forEach(function (x) { if (CC.num(x.Bulan) === bulan && !kirim.hasOwnProperty(x.ID_Rincian)) total += CC.num(x.Realisasi_Rp); });
+  Object.keys(kirim).forEach(function (id) { total += kirim[id]; });
+  var hasil;
+  ctx._dariRinci = true;
+  try { hasil = CC.A['real.simpan'].fn(ctx, { tahun: tahun, bulan: bulan, idSub: sub.ID, keu: String(total), aksi: 'draf' }); }
+  finally { ctx._dariRinci = false; }
+  var baru = [], seq = null, waktu = CC.iso();
+  Object.keys(kirim).forEach(function (id) {
+    var v = kirim[id], r = byId[id];
+    var ada = lama.filter(function (x) { return x.ID_Rincian === id && CC.num(x.Bulan) === bulan; });
+    if (ada.length) {
+      ada.forEach(function (x, i) {
+        if (i === 0 && v) { if (CC.num(x.Realisasi_Rp) !== v) CC.ubah('Realisasi_Rincian', x.ID, { Realisasi_Rp: v, Kode_Rekening: r.Kode_Rekening, Uraian: r.Uraian, Diinput_Oleh: ctx.u.Email, Waktu_Input: waktu }, tahun); }
+        else CC.hapusBaris('Realisasi_Rincian', x.ID, tahun);
+      });
+    } else if (v) {
+      if (seq === null) seq = CC.num(CC.idBaru('Realisasi_Rincian', 'RR-' + tahun + '-', 6, tahun).split('-').pop());
+      baru.push({ ID: 'RR-' + tahun + '-' + CC.pad(seq++, 6), Tahun: tahun, Bulan: bulan, ID_Subkegiatan: sub.ID, ID_Rincian: id, Kode_Rekening: r.Kode_Rekening, Uraian: r.Uraian, Realisasi_Rp: v, Diinput_Oleh: ctx.u.Email, Waktu_Input: waktu });
+    }
+  });
+  if (baru.length) CC.tambah('Realisasi_Rincian', baru, tahun);
+  CC.audit(ctx, 'Ubah', 'Realisasi_Rincian', sub.ID + '#' + bulan, null, { bulan: bulan, baris: Object.keys(kirim).length, total: total }, tahun);
+  return { id: hasil.id, status: hasil.status, total: total };
 } });
 CC.aksi('status.ajukan', { roles: ['kabid', 'operator', 'superadmin'], tulis: true, fn: function (ctx, p) {
   /* Ajukan beberapa baris sekaligus: operator → Kabid, kabid → Kasubag */

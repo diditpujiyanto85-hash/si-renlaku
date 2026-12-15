@@ -48,7 +48,7 @@
 
   /* ---------------------------------------------------------------- API */
   var BACA = {};
-  ['auth.boot', 'dash.data', 'plan.pohon', 'renja.list', 'real.list', 'spm.list', 'verif.antrean', 'lap.data', 'lap.ringkas', 'lap.tabel', 'kal.list', 'kamus.list', 'set.data', 'audit.list', 'notif.data', 'notif.uji', 'bukti.list', 'bukti.ambil', 'notif.kuras']
+  ['auth.boot', 'dash.data', 'plan.pohon', 'renja.list', 'renja.detail', 'real.list', 'spm.list', 'verif.antrean', 'lap.data', 'lap.ringkas', 'lap.tabel', 'kal.list', 'kamus.list', 'set.data', 'audit.list', 'notif.data', 'notif.uji', 'bukti.list', 'bukti.ambil', 'notif.kuras']
     .forEach(function (a) { BACA[a] = 1; });
   function ApiError(code, message, fields) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; }
   ApiError.prototype = Object.create(Error.prototype);
@@ -593,7 +593,7 @@
   function muatSkrip(src) { return new Promise(function (ok, gagal) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { gagal(new Error('Gagal memuat ' + src)); }; document.head.appendChild(s); }); }
   document.addEventListener('DOMContentLoaded', function () {
     if (MODE === 'demo') {
-      muatSkrip('js/logika.js?v=1.1.0').then(function () { return muatSkrip('js/seed.js?v=1.1.0'); }).then(function () { return muatSkrip('js/demo.js?v=1.1.0'); })
+      muatSkrip('js/logika.js?v=1.2.0').then(function () { return muatSkrip('js/seed.js?v=1.2.0'); }).then(function () { return muatSkrip('js/demo.js?v=1.2.0'); })
         .then(Mulai.jalankan, function (er) { $('#boot').innerHTML = '<p style="padding:20px">' + esc(er.message) + '</p>'; });
     } else Mulai.jalankan();
     if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(function () { });
